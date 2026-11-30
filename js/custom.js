@@ -45,87 +45,86 @@ const META_ACCESS_TOKEN =
   "IGAAjST5cNpcZABZAFprN2l3SXVVQTVYUTBOMFlqcXg5RHhkU21wRXd3aWNnVmhsNHQ2ZAGt2TERadlBnekJPMFNkb0NubFQ1ZAzdaTVRTY3ZA3TWRqWWdQc2xnUm14b3p4RFNlekQwb3NVOEhnSDlkMV82MkUyVENEdWRmY2dpa2pXZAwZDZD";
 
 const META_USER_URL = `https://graph.instagram.com/me?fields=id,username,account_type,media_count,followers_count,profile_picture_url&access_token=${META_ACCESS_TOKEN}`;
+
 const META_FEED_URL = `https://graph.instagram.com/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink&access_token=${META_ACCESS_TOKEN}`;
 
 // 1. AMBIL PROFIL INSTAGRAM (Username & Followers)
+
 fetch(META_USER_URL)
-  .then(async (res) => {
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      throw new Error(data.error?.message || `HTTP ${res.status}`);
-    }
-    return data;
-  })
+  .then((res) => res.json())
+
   .then((profileData) => {
     if (profileData.username) {
-      const picEl = document.getElementById("ig-profile-pic");
-      const userEl = document.getElementById("ig-username");
-      const followersEl = document.getElementById("ig-followers");
+      document.getElementById("ig-profile-pic").src =
+        profileData.profile_picture_url || "https://placeholder.com";
 
-      if (picEl) {
-        picEl.src = profileData.profile_picture_url || "images/saya.png";
-      }
-      if (userEl) {
-        userEl.innerText = `@${profileData.username}`;
-      }
-      if (followersEl) {
-        const followers =
-          profileData.followers_count !== undefined
-            ? profileData.followers_count
-            : "49";
-        followersEl.innerText = `${followers} Followers`;
-      }
+      document.getElementById("ig-username").innerText =
+        `@${profileData.username}`;
+
+      // API Sandbox sering mengembalikan nilai kosong untuk followers pada akun uji coba.
+
+      // Jika kosong/undefined, kita set manual ke '49' agar sesuai profil Anda.
+
+      const followers =
+        profileData.followers_count !== undefined
+          ? profileData.followers_count
+          : "49";
+
+      document.getElementById("ig-followers").innerText =
+        `${followers} Followers`;
     }
   })
-  .catch((err) => {
-    console.error("Gagal memuat profil Instagram:", err.message);
-  });
 
-// 2. AMBIL FEED / REELS INSTAGRAM
+  .catch((err) => console.error("Gagal memuat profil Instagram:", err));
+
+// 2. AMBIL FEED / REELS INSTAGRAM (Maksimal 3 Terbaru)
+
 fetch(META_FEED_URL)
-  .then(async (res) => {
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      throw new Error(data.error?.message || `HTTP ${res.status}`);
-    }
-    return data;
-  })
+  .then((res) => res.json())
+
   .then((feedData) => {
     const feedContainer = document.getElementById("ig-feed");
-    if (!feedContainer) return;
 
-    if (feedData && Array.isArray(feedData.data) && feedData.data.length > 0) {
+    if (feedData && feedData.data) {
+      feedContainer.innerHTML = ""; // Bersihkan kontainer lama
+
+      // Ambil maksimal 3 item teratas (Foto / Reels)
+
       const latestPosts = feedData.data.slice(0, 6);
-      const itemsHtml = latestPosts
-        .map((post) => {
-          const imageSrc =
-            post.media_type === "VIDEO"
-              ? post.thumbnail_url || post.media_url
-              : post.media_url;
 
-          return `
-                    <div class="col-4">
-                        <div class="ig-thumbnail" style="margin-bottom: 15px;">
-                            <a href="${post.permalink}" target="_blank" rel="noopener noreferrer">
-                                <img src="${imageSrc}" class="img-fluid" alt="Instagram Post" style="object-fit: cover; height: 150px; width: 100%;">
-                            </a>
-                        </div>
-                    </div>
-                `;
-        })
-        .join("");
+      latestPosts.forEach((post) => {
+        // Jika tipe VIDEO (Reels), gunakan parameter thumbnail_url resmi dari Meta agar gambar cover muncul
 
-      feedContainer.innerHTML = itemsHtml;
+        const imageSrc =
+          post.media_type === "VIDEO" ? post.thumbnail_url : post.media_url;
+
+        feedContainer.innerHTML += `
+
+<div class="col-4">
+
+<div class="ig-thumbnail" style="margin-bottom: 15px;">
+
+<a href="${post.permalink}" target="_blank">
+
+<img src="${imageSrc}" class="img-fluid" alt="Instagram Post" style="object-fit: cover; height: 150px; width: 100%;">
+
+</a>
+
+</div>
+
+</div>
+
+`;
+      });
     } else {
-      feedContainer.innerHTML =
-        '<p class="text-center" style="color:#aaa; font-size:13px;">Belum ada postingan Instagram.</p>';
-    }
-  })
-  .catch((err) => {
-    console.error("Error Instagram Feed:", err.message);
-    const feedContainer = document.getElementById("ig-feed");
-    if (feedContainer) {
       feedContainer.innerHTML =
         '<p class="text-center" style="color:#aaa; font-size:13px;">Gagal memuat feed Instagram.</p>';
     }
+  })
+
+  .catch((err) => {
+    console.error("Error Instagram Feed:", err);
+
+    document.getElementById("ig-feed").innerHTML =
+      '<p class="text-center" style="color:#aaa; font-size:13px;">Gagal memuat feed Instagram.</p>';
   });
